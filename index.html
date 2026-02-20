@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomeHub - Gestion Familiale Maroc</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            text-align: left;
+        }
+        .nav-item-active {
+            background-color: #f1f5f9;
+            color: #059669;
+            border-left: 4px solid #059669;
+        }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .modal-bg { background-color: rgba(15, 23, 42, 0.7); backdrop-filter: blur(8px); }
+        
+        /* Correction des cartes pour éviter les débordements */
+        .meal-card { 
+            transition: all 0.2s ease; 
+            cursor: pointer; 
+            border: 1px solid #e2e8f0;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow-wrap: break-word; /* Empêche les mots de sortir */
+            word-break: break-word;
+        }
+        .meal-card:hover { transform: translateY(-2px); border-color: #10b981; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        
+        .ai-shimmer {
+            background: linear-gradient(90deg, #10b981 25%, #34d399 50%, #10b981 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .meal-detail-grid { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; }
+    </style>
+</head>
+<body class="bg-slate-50 text-left">
+
+    <!-- ÉCRAN DE CONNEXION -->
+    <div id="login-screen" class="fixed inset-0 z-[200] bg-slate-900 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-[2.5rem] p-10 shadow-2xl text-center overflow-y-auto max-h-[90vh]">
+            <div class="bg-emerald-600 w-16 h-16 rounded-2xl flex items-center justify-center text-white text-3xl mx-auto mb-6 shadow-lg shadow-emerald-900/20">🏠</div>
+            <h1 class="text-2xl font-black text-slate-800 mb-2">HomeHub</h1>
+            <p class="text-slate-400 text-sm mb-8 font-medium uppercase tracking-widest text-center">Espace Familial</p>
+            
+            <div id="profile-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
+                <button onclick="preSelect('sanaa')" class="p-4 border-2 border-slate-100 rounded-3xl hover:border-emerald-500 transition group flex flex-col items-center">
+                    <span class="text-4xl mb-2 text-center">👩‍💼</span>
+                    <span class="font-bold text-slate-700 group-hover:text-emerald-600 text-xs">Sanaa</span>
+                </button>
+                <button onclick="preSelect('hicham')" class="p-4 border-2 border-slate-100 rounded-3xl hover:border-emerald-500 transition group flex flex-col items-center">
+                    <span class="text-4xl mb-2 text-center">👨‍💼</span>
+                    <span class="font-bold text-slate-700 group-hover:text-emerald-600 text-xs">Hicham</span>
+                </button>
+                <button onclick="preSelect('ismael')" class="p-4 border-2 border-slate-100 rounded-3xl hover:border-emerald-500 transition group flex flex-col items-center">
+                    <span class="text-4xl mb-2 text-center">👦</span>
+                    <span class="font-bold text-slate-700 group-hover:text-emerald-600 text-xs">Ismaël</span>
+                </button>
+                <button onclick="preSelect('youssef')" class="p-4 border-2 border-slate-100 rounded-3xl hover:border-emerald-500 transition group flex flex-col items-center">
+                    <span class="text-4xl mb-2 text-center">👶</span>
+                    <span class="font-bold text-slate-700 group-hover:text-emerald-600 text-xs">Youssef</span>
+                </button>
+                <button onclick="preSelect('chauffeur')" class="p-4 border-2 border-slate-100 rounded-3xl hover:border-emerald-500 transition group flex flex-col items-center">
+                    <span class="text-4xl mb-2 text-center">🚐</span>
+                    <span class="font-bold text-slate-700 group-hover:text-emerald-600 text-xs">Chauffeur</span>
+                </button>
+                <button onclick="preSelect('nounou1')" class="p-4 border-2 border-slate-100 rounded-3xl hover:border-emerald-500 transition group flex flex-col items-center">
+                    <span class="text-4xl mb-2 text-center">👩‍🍼</span>
+                    <span class="font-bold text-slate-700 group-hover:text-emerald-600 text-xs">Nounou 1</span>
+                </button>
+            </div>
+
+            <div id="pin-entry" class="hidden fade-in text-center">
+                <p id="pin-msg" class="text-xs font-black text-slate-400 uppercase mb-4">Entrez le code PIN</p>
+                <input type="password" id="pin-input" maxlength="4" onkeyup="if(event.key === 'Enter') verifyPin()" class="w-full text-center text-3xl font-black p-4 border-b-4 border-slate-200 outline-none mb-6 focus:border-emerald-500 bg-transparent tracking-[0.5em]" placeholder="••••">
+                <div class="flex gap-3">
+                    <button onclick="backToProfiles()" class="flex-1 py-4 bg-slate-100 text-slate-500 rounded-2xl font-bold">Retour</button>
+                    <button onclick="verifyPin()" class="flex-[2] py-4 bg-emerald-600 text-white rounded-2xl font-bold">Valider</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- APPLICATION PRINCIPALE -->
+    <div id="app-container" class="hidden flex flex-col md:flex-row min-h-screen text-left">
+        
+        <aside class="w-full md:w-72 bg-white border-r border-slate-200 flex flex-col z-50 text-left">
+            <div class="p-8 border-b border-slate-100 flex items-center gap-4">
+                <div class="bg-emerald-600 w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-xl">H</div>
+                <span class="text-2xl font-black text-slate-800 tracking-tighter">HomeHub</span>
+            </div>
+            
+            <div class="p-6 bg-slate-50 mx-4 mt-6 rounded-2xl border border-slate-100 flex items-center gap-4">
+                <div id="user-icon" class="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center text-2xl border border-slate-200 flex-shrink-0">👤</div>
+                <div class="text-left">
+                    <p id="user-name" class="font-bold text-slate-900 text-sm">Utilisateur</p>
+                    <p id="user-role" class="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Rôle</p>
+                </div>
+            </div>
+
+            <div class="flex-1 py-8 px-4 space-y-2 overflow-y-auto">
+                <button onclick="showPage('dashboard')" id="btn-dashboard" class="nav-item-active w-full flex items-center gap-4 px-6 py-4 rounded-2xl transition-all font-bold text-sm"><span>📊</span> Tableau de bord</button>
+                <button onclick="showPage('kids')" id="btn-kids" class="w-full flex items-center gap-4 px-6 py-4 rounded-2xl text-slate-500 hover:bg-slate-50 font-bold text-sm relative text-left">
+                    <span>👶</span> Enfants & École
+                    <span id="pending-notif" class="hidden absolute right-4 w-2 h-2 bg-red-500 rounded-full"></span>
+                </button>
+                <button onclick="showPage('stock')" id="btn-stock" class="w-full flex items-center gap-4 px-6 py-4 rounded-2xl text-slate-500 hover:bg-slate-50 font-bold text-sm"><span>📦</span> Stocks & Courses</button>
+                <button onclick="showPage('meals')" id="btn-meals" class="w-full flex items-center gap-4 px-6 py-4 rounded-2xl text-slate-500 hover:bg-slate-50 font-bold text-sm"><span>🥘</span> Planning Repas</button>
+                <button onclick="showPage('driver')" id="btn-driver" class="w-full flex items-center gap-4 px-6 py-4 rounded-2xl text-slate-500 hover:bg-slate-50 font-bold text-sm"><span>🚗</span> Chauffeur</button>
+            </div>
+
+            <div class="p-6 border-t border-slate-100">
+                <button onclick="logout()" class="w-full py-4 bg-red-50 text-red-600 rounded-2xl font-bold text-xs hover:bg-red-100 transition flex items-center justify-center gap-2"><span>🚪</span> Déconnexion</button>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-6 md:p-12 overflow-y-auto h-screen relative">
+            <div class="flex flex-col md:flex-row justify-between items-start mb-12 gap-6">
+                <div>
+                    <h2 id="page-title" class="text-4xl font-black text-slate-900 tracking-tight mb-2 text-left">Bonjour</h2>
+                    <p id="page-subtitle" class="text-slate-400 font-medium text-left">Heureux de vous revoir.</p>
+                </div>
+                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-100 flex items-center gap-6">
+                    <div class="text-right">
+                        <div id="clock-time" class="text-2xl font-black text-slate-800 tracking-tighter">00:00:00</div>
+                        <div id="clock-date" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">Date...</div>
+                    </div>
+                    <div class="w-12 h-12 bg-orange-50 rounded-2xl flex items-center justify-center text-2xl text-center">🇲🇦</div>
+                </div>
+            </div>
+
+            <!-- PAGE: DASHBOARD -->
+            <div id="page-dashboard" class="page-content fade-in space-y-8 text-left">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
+                        <p class="text-xs font-black text-slate-400 uppercase mb-4 tracking-widest text-left">Dîner prévu</p>
+                        <div class="flex items-center gap-4">
+                            <span class="text-4xl">🥘</span>
+                            <div class="text-left"><p id="dash-meal" class="text-xl font-bold text-slate-800 italic">Chargement...</p></div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100">
+                        <p class="text-xs font-black text-slate-400 uppercase mb-4 tracking-widest text-left">Alertes Stock</p>
+                        <div class="flex items-center justify-between">
+                            <span id="dash-stock-count" class="text-5xl font-black text-red-500">0</span>
+                            <span class="text-xs font-bold text-slate-400 uppercase w-20 text-right">articles en rupture</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100">
+                        <h3 class="font-bold text-slate-800 mb-8 text-left">Répartition des Réserves</h3>
+                        <div class="h-64 text-left"><canvas id="mainStockChart"></canvas></div>
+                    </div>
+                    <div class="bg-slate-900 p-10 rounded-[3rem] text-white relative overflow-hidden flex flex-col justify-between">
+                        <div class="relative z-10 text-left">
+                            <h3 class="text-2xl font-bold mb-4">Assistant IA ✨</h3>
+                            <p id="ai-status" class="text-slate-400 text-sm mb-8 leading-relaxed">Je peux vous suggérer des recettes basées sur vos stocks.</p>
+                            <button onclick="askRecipeAi()" class="bg-emerald-600 text-white px-8 py-4 rounded-2xl font-bold">Demander une idée</button>
+                        </div>
+                        <div id="ai-recipe-box" class="hidden mt-8 p-6 bg-white/10 rounded-3xl border border-white/5 fade-in">
+                            <p id="ai-recipe-text" class="text-sm leading-relaxed text-emerald-100"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: KIDS -->
+            <div id="page-kids" class="page-content hidden fade-in space-y-8">
+                <header class="flex justify-between items-center mb-8">
+                    <h3 class="text-2xl font-bold text-slate-800">Enfants & École</h3>
+                    <div class="flex gap-2">
+                        <button onclick="openModal('kid-act')" class="bg-emerald-600 text-white px-6 py-3 rounded-2xl font-bold">+ Activité</button>
+                    </div>
+                </header>
+                
+                <!-- GRID HEBDOMADAIRE CORRIGÉ -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 mb-12" id="kids-meals-grid"></div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8" id="kids-activities-list"></div>
+
+                <div class="bg-indigo-900 p-10 rounded-[3rem] text-white shadow-xl mt-12 text-left">
+                    <h4 class="text-xl font-bold mb-4 flex items-center gap-2"><span>🏫</span> Tuteur Scolaire IA ✨</h4>
+                    <p class="text-indigo-200 text-sm mb-6">Besoin d'une explication pour un devoir ? Pose ta question ici.</p>
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <input type="text" id="homework-query" class="flex-1 bg-white/10 border-none rounded-2xl px-6 py-4 outline-none focus:ring-2 focus:ring-indigo-400 text-white placeholder-indigo-300" placeholder="Ex: C'est quoi la photosynthèse ?">
+                        <button onclick="askHomeworkAiDirect()" class="bg-indigo-500 text-white px-8 py-4 rounded-2xl font-bold hover:bg-indigo-400 transition">Aider ✨</button>
+                    </div>
+                    <div id="homework-ai-res" class="hidden mt-6 p-6 bg-white/5 rounded-2xl border border-white/10 text-sm leading-relaxed text-indigo-50"></div>
+                </div>
+            </div>
+
+            <!-- PAGE: STOCK -->
+            <div id="page-stock" class="page-content hidden fade-in space-y-8">
+                <header class="flex justify-between items-center mb-8">
+                    <h3 class="text-2xl font-bold text-slate-800">Stocks & Courses</h3>
+                    <div class="flex gap-2 text-right">
+                        <button onclick="generateSmartShoppingAi()" class="bg-orange-100 text-orange-700 px-6 py-3 rounded-2xl font-bold text-sm">Optimiseur IA ✨</button>
+                        <button onclick="openModal('add-stock')" class="bg-emerald-600 text-white px-6 py-3 rounded-2xl font-bold text-sm">+ Produit</button>
+                    </div>
+                </header>
+                <div id="ai-shopping-res" class="hidden bg-orange-50 border border-orange-200 p-6 rounded-3xl text-sm italic text-orange-800 mb-6"></div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 text-left">
+                    <div class="lg:col-span-2 bg-white rounded-[2.5rem] overflow-hidden shadow-sm border border-slate-100">
+                        <table class="w-full">
+                            <thead class="bg-slate-50 border-b border-slate-100">
+                                <tr><th class="p-6 text-left text-xs font-black text-slate-400 uppercase">Article</th><th class="p-6 text-center text-xs font-black text-slate-400 uppercase">Stock</th><th class="p-6 text-center text-xs font-black text-slate-400 uppercase">Action</th></tr>
+                            </thead>
+                            <tbody id="stock-table-body"></tbody>
+                        </table>
+                    </div>
+                    <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 h-fit">
+                        <h4 class="font-bold text-slate-800 mb-6 flex items-center justify-between">🛒 Liste de courses</h4>
+                        <ul id="shopping-list-ui" class="space-y-3"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: MEALS -->
+            <div id="page-meals" class="page-content hidden fade-in space-y-8">
+                <h3 class="text-2xl font-bold text-slate-800 mb-8 text-left text-left">Planning Hebdomadaire Famille</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4" id="meals-global-grid"></div>
+            </div>
+
+            <!-- PAGE: DRIVER -->
+            <div id="page-driver" class="page-content hidden fade-in space-y-8 text-left">
+                <h3 class="text-2xl font-bold text-slate-800 mb-8">Logistique Chauffeur</h3>
+                <div class="bg-white rounded-[2.5rem] border border-slate-100 divide-y divide-slate-100 overflow-hidden text-left" id="driver-list-ui"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL SYSTEM -->
+    <div id="modal-wrapper" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 modal-bg fade-in text-left">
+        <div class="bg-white w-full max-w-lg rounded-[3rem] shadow-2xl overflow-hidden">
+            <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+                <h3 id="modal-title-ui" class="text-xl font-black text-slate-800 tracking-tight">Action</h3>
+                <button onclick="closeModal()" class="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 text-3xl font-light">&times;</button>
+            </div>
+            <div id="modal-content-ui" class="p-10 max-h-[75vh] overflow-y-auto custom-scrollbar text-left"></div>
+        </div>
+    </div>
+
+    <div id="toast-ui" class="fixed bottom-10 right-10 transform translate-y-20 opacity-0 transition-all duration-500 bg-slate-800 text-white px-8 py-5 rounded-[2rem] shadow-2xl z-[150] text-sm font-bold flex items-center gap-3 text-center">
+        <span id="toast-msg">Message</span>
+    </div>
+
+    <script>
+        // --- CONFIG ---
+        const geminiModel = "gemini-2.5-flash-preview-09-2025";
+        const apiKey = ""; 
+
+        const PROFILES = {
+            sanaa: { name: "Sanaa", role: "admin", pin: "1111", avatar: "👩‍💼" },
+            hicham: { name: "Hicham", role: "admin", pin: "1111", avatar: "👨‍💼" },
+            ismael: { name: "Ismaël", role: "enfant", pin: "0000", avatar: "👦" },
+            youssef: { name: "Youssef", role: "enfant", pin: "3333", avatar: "👶" },
+            chauffeur: { name: "Chauffeur", role: "logistique", pin: "2222", avatar: "🚐" },
+            nounou1: { name: "Nounou 1", role: "logistique", pin: "4444", avatar: "👩‍🍼" },
+            nounou2: { name: "Nounou 2", role: "logistique", pin: "4444", avatar: "👩‍🍳" }
+        };
+
+        const DAYS_FULL = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+        let currentUser = null;
+        let preSelectedKey = null;
+
+        let inventory = [
+            { name: "Farine", qty: 2, min: 3, icon: "🌾", category: "Épicerie" }, 
+            { name: "Lait", qty: 1, min: 4, icon: "🥛", category: "Frais" }, 
+            { name: "Pâtes", qty: 5, min: 2, icon: "🍝", category: "Épicerie" },
+            { name: "Poulet", qty: 2, min: 1, icon: "🍗", category: "Frais" },
+            { name: "Riz", qty: 1, min: 2, icon: "🍚", category: "Épicerie" }
+        ];
+
+        let shoppingManual = [];
+        let activities = [{ id: 1, name: "Tennis", child: "Ismaël", time: "17:30", status: "ok", icon: "🎾" }];
+        let globalMeals = ['Tajine Poulet', 'Poisson Grillé', 'Gratin', 'Soupe Harira', 'Couscous', 'Pizza', 'Rfissa'];
+        let kidsMeals = DAYS_FULL.map(d => ({ day: d, dej: "Riz/Poulet", pdej: "Céréales", gou: "Fruit" }));
+        let driverTasks = [{ id: 1, title: "Sortie École", time: "16:30", status: "Prévu", people: "Enfants" }];
+
+        // --- GEMINI API CALL ---
+        async function callGemini(prompt, systemInstruction = "") {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: { parts: [{ text: systemInstruction }] }
+                    })
+                });
+                const result = await response.json();
+                return result.candidates?.[0]?.content?.parts?.[0]?.text;
+            } catch (e) { return "L'IA ne répond pas pour le moment."; }
+        }
+
+        // --- AUTH ---
+        function preSelect(key) {
+            preSelectedKey = key;
+            document.getElementById('profile-grid').classList.add('hidden');
+            document.getElementById('pin-entry').classList.remove('hidden');
+            document.getElementById('pin-msg').innerText = `Code PIN pour ${PROFILES[key].name}`;
+            document.getElementById('pin-input').focus();
+        }
+
+        function backToProfiles() {
+            document.getElementById('profile-grid').classList.remove('hidden');
+            document.getElementById('pin-entry').classList.add('hidden');
+            document.getElementById('pin-input').value = "";
+        }
+
+        function verifyPin() {
+            const input = document.getElementById('pin-input').value;
+            if(input === PROFILES[preSelectedKey].pin) {
+                currentUser = PROFILES[preSelectedKey];
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('app-container').classList.remove('hidden');
+                initInterface();
+                showPage('dashboard');
+            } else {
+                notify("PIN Incorrect ! ❌");
+                document.getElementById('pin-input').value = "";
+            }
+        }
+
+        function logout() { location.reload(); }
+
+        function initInterface() {
+            const nEl = document.getElementById('user-name');
+            const rEl = document.getElementById('user-role');
+            const iEl = document.getElementById('user-icon');
+            const tEl = document.getElementById('page-title');
+
+            if(nEl) nEl.innerText = currentUser.name;
+            if(rEl) rEl.innerText = currentUser.role;
+            if(iEl) iEl.innerText = currentUser.avatar;
+            if(tEl) tEl.innerText = `Bonjour, ${currentUser.name}`;
+            
+            const isE = currentUser.role === 'enfant';
+            if(document.getElementById('btn-driver')) document.getElementById('btn-driver').style.display = isE ? 'none' : 'flex';
+            if(document.getElementById('btn-stock')) document.getElementById('btn-stock').style.display = isE ? 'none' : 'flex';
+        }
+
+        // --- NAVIGATION ---
+        function showPage(pId) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+            const activePage = document.getElementById(`page-${pId}`);
+            if(activePage) activePage.classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(b => {
+                b.classList.remove('nav-item-active', 'text-emerald-600');
+                b.classList.add('text-slate-500');
+            });
+            const btn = document.getElementById(`btn-${pId}`);
+            if(btn) btn.classList.add('nav-item-active', 'text-emerald-600');
+
+            if(pId === 'dashboard') renderDashboard();
+            if(pId === 'kids') renderKids();
+            if(pId === 'stock') renderStock();
+            if(pId === 'meals') renderMeals();
+            if(pId === 'driver') renderDriver();
+        }
+
+        // --- RENDERING ---
+        function renderDashboard() {
+            const meal = document.getElementById('dash-meal');
+            const stock = document.getElementById('dash-stock-count');
+            if(meal) meal.innerText = globalMeals[0];
+            const bas = inventory.filter(i => i.qty < i.min).length;
+            if(stock) stock.innerText = bas;
+
+            const ctx = document.getElementById('mainStockChart');
+            if(ctx) {
+                if(window.myChart) window.myChart.destroy();
+                window.myChart = new Chart(ctx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: { labels: ['OK', 'Bas'], datasets: [{ data: [inventory.length - bas, bas], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }] },
+                    options: { maintainAspectRatio: false, cutout: '80%', plugins: { legend: { display: false } } }
+                });
+            }
+        }
+
+        function renderKids() {
+            const grid = document.getElementById('kids-meals-grid');
+            if(grid) {
+                grid.innerHTML = DAYS_FULL.map((d, i) => `
+                    <div onclick="openDayDetail(${i}, 'kids')" class="meal-card bg-white p-4 rounded-3xl text-center">
+                        <p class="text-[9px] font-black text-slate-300 uppercase mb-2">${d}</p>
+                        <p class="text-xs font-bold text-slate-800">${kidsMeals[i].dej}</p>
+                    </div>`).join('');
+            }
+            const list = document.getElementById('kids-activities-list');
+            if(list) {
+                list.innerHTML = activities.map(a => `
+                    <div class="bg-white p-6 rounded-[2rem] border border-slate-100 flex justify-between items-center shadow-sm text-left">
+                        <div class="flex items-center gap-4">
+                            <span class="text-3xl text-center">${a.icon}</span>
+                            <div class="text-left"><p class="font-bold text-slate-800">${a.name}</p><p class="text-xs text-slate-400">${a.child}</p></div>
+                        </div>
+                        <p class="font-black text-emerald-600 text-right">${a.time}</p>
+                    </div>`).join('');
+            }
+        }
+
+        function renderStock() {
+            const table = document.getElementById('stock-table-body');
+            if(table) {
+                table.innerHTML = inventory.map((item, idx) => `
+                    <tr>
+                        <td class="p-6">
+                            <div class="flex items-center gap-4 text-left">
+                                <span class="text-xl">${item.icon}</span>
+                                <div class="text-left"><p class="font-bold text-slate-800 text-sm">${item.name}</p><p class="text-[10px] text-slate-400 uppercase font-bold">${item.category}</p></div>
+                            </div>
+                        </td>
+                        <td class="p-6 text-center font-black ${item.qty < item.min ? 'text-red-500' : 'text-slate-900'}">${item.qty}</td>
+                        <td class="p-6 text-center">
+                            <div class="flex justify-center gap-2">
+                                <button onclick="changeQty(${idx}, -1)" class="w-8 h-8 bg-slate-100 rounded-lg">-</button>
+                                <button onclick="changeQty(${idx}, 1)" class="w-8 h-8 bg-slate-100 rounded-lg">+</button>
+                            </div>
+                        </td>
+                    </tr>`).join('');
+            }
+            const shop = document.getElementById('shopping-list-ui');
+            if(shop) {
+                const bas = inventory.filter(i => i.qty < i.min);
+                shop.innerHTML = bas.length ? bas.map(m => `
+                    <li class="p-4 bg-white border border-slate-100 rounded-2xl flex items-center justify-between shadow-sm">
+                        <span class="text-sm font-bold text-slate-700">${m.name}</span>
+                        <span class="text-[8px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-black uppercase">Bas</span>
+                    </li>`).join('') : '<li class="text-slate-400 text-xs italic p-4 text-left">Tout est OK.</li>';
+            }
+        }
+
+        function renderMeals() {
+            const grid = document.getElementById('meals-global-grid');
+            if(grid) {
+                grid.innerHTML = DAYS_FULL.map((d, i) => `
+                    <div onclick="openDayDetail(${i}, 'global')" class="meal-card bg-white p-6 rounded-[2rem] text-center">
+                        <p class="text-[10px] font-black text-slate-300 uppercase mb-4">${d}</p>
+                        <p class="text-sm font-black text-slate-800">${globalMeals[i]}</p>
+                    </div>`).join('');
+            }
+        }
+
+        function renderDriver() {
+            const list = document.getElementById('driver-list-ui');
+            if(list) {
+                list.innerHTML = driverTasks.map(t => `
+                    <div class="p-8 flex justify-between items-center hover:bg-slate-50 transition">
+                        <div class="flex items-center gap-6">
+                            <div class="bg-blue-600 w-14 h-14 rounded-2xl flex items-center justify-center text-white text-xl font-bold">${t.time.split(':')[0]}h</div>
+                            <div class="text-left text-left"><h4 class="font-black text-slate-800 text-lg">${t.title}</h4><p class="text-sm text-slate-400 font-medium">Passagers : ${t.people}</p></div>
+                        </div>
+                        <span class="px-4 py-2 bg-blue-50 text-blue-600 rounded-full text-xs font-black uppercase text-right">${t.status}</span>
+                    </div>`).join('');
+            }
+        }
+
+        // --- AI FEATURES ---
+        async function askRecipeAi() {
+            const status = document.getElementById('ai-status');
+            const box = document.getElementById('ai-recipe-box');
+            const text = document.getElementById('ai-recipe-text');
+            if(!status || !box || !text) return;
+            status.innerHTML = '<div class="ai-shimmer h-4 w-48 rounded mx-auto"></div>';
+            box.classList.remove('hidden');
+            const stockStr = inventory.filter(i => i.qty > 0).map(i => i.name).join(', ');
+            const res = await callGemini(`Stock: ${stockStr}. Suggère une recette marocaine courte (3 lignes max).`, "Chef marocain expert.");
+            text.innerText = res;
+            status.innerText = "Voici mon idée ! ✨";
+        }
+
+        async function verifyIngredientsAi(mealName) {
+            const resDiv = document.getElementById('ai-verify-res');
+            resDiv.innerHTML = '<div class="ai-shimmer h-4 w-full rounded mb-2"></div>';
+            const stockStr = inventory.map(i => `${i.name} (${i.qty})`).join(', ');
+            const prompt = `Repas prévu: ${mealName}. Stock: ${stockStr}. Dis moi en 2 lignes si on a assez de stock ou s'il manque un truc important.`;
+            const res = await callGemini(prompt, "Tu es un expert en logistique de cuisine marocaine.");
+            resDiv.innerHTML = `<div class="bg-emerald-50 p-4 rounded-xl text-emerald-800 text-xs border border-emerald-100">${res}</div>`;
+        }
+
+        async function askHomeworkAiDirect() {
+            const q = document.getElementById('homework-query').value;
+            const resBox = document.getElementById('homework-ai-res');
+            if(!q) return;
+            resBox.classList.remove('hidden');
+            resBox.innerHTML = '<div class="ai-shimmer h-4 w-full rounded mb-2 text-left"></div>';
+            const res = await callGemini(q, "Tu es un professeur bienveillant marocain.");
+            resBox.innerText = res;
+        }
+
+        async function generateSmartShoppingAi() {
+            const resBox = document.getElementById('ai-shopping-res');
+            if(!resBox) return;
+            resBox.classList.remove('hidden');
+            resBox.innerHTML = 'Analyse IA... ✨';
+            const stockStr = inventory.map(i => `${i.name} (${i.qty})`).join(', ');
+            const res = await callGemini(`Stock: ${stockStr}. Suggère 3 articles à acheter au Maroc pour équilibrer.`, "Expert nutrition.");
+            resBox.innerText = res;
+        }
+
+        // --- HELPERS ---
+        function openDayDetail(idx, type) {
+            const m = document.getElementById('modal-wrapper');
+            const c = document.getElementById('modal-content-ui');
+            const t = document.getElementById('modal-title-ui');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            t.innerText = `Détail : ${DAYS_FULL[idx]}`;
+            
+            const mealValue = (type === 'kids') ? kidsMeals[idx].dej : globalMeals[idx];
+            
+            c.innerHTML = `
+                <div class="space-y-6 text-left">
+                    <div class="text-left">
+                        <label class="text-[10px] font-black text-slate-400 uppercase mb-2 block">Menu prévu</label>
+                        <input id="edit-meal-val" class="w-full text-xl font-bold border-b-2 py-2 outline-none focus:border-emerald-500" value="${mealValue}">
+                    </div>
+                    
+                    <div class="bg-slate-50 p-4 rounded-2xl">
+                        <p class="text-[10px] font-black text-slate-400 uppercase mb-3">Intelligence Artificielle ✨</p>
+                        <button onclick="verifyIngredientsAi(document.getElementById('edit-meal-val').value)" class="bg-emerald-100 text-emerald-700 px-4 py-2 rounded-xl font-bold text-xs mb-3">Vérifier les ingrédients ✨</button>
+                        <div id="ai-verify-res"></div>
+                    </div>
+
+                    <button onclick="saveMeal(${idx}, '${type}')" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-bold mt-4">Enregistrer les changements ✨</button>
+                </div>`;
+        }
+
+        function saveMeal(idx, type) {
+            const val = document.getElementById('edit-meal-val').value;
+            if(type === 'kids') { kidsMeals[idx].dej = val; renderKids(); }
+            else { globalMeals[idx] = val; renderMeals(); renderDashboard(); }
+            closeModal(); notify("Planning mis à jour ! ✅");
+        }
+
+        function changeQty(idx, d) { inventory[idx].qty = Math.max(0, inventory[idx].qty + d); renderStock(); renderDashboard(); }
+        function closeModal() { document.getElementById('modal-wrapper').classList.add('hidden'); document.getElementById('modal-wrapper').classList.remove('flex'); }
+        function notify(m) { const t = document.getElementById('toast-ui'); document.getElementById('toast-msg').innerText = m; t.classList.remove('translate-y-20', 'opacity-0'); setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 3000); }
+        
+        function updateClock() {
+            const now = new Date();
+            const timeEl = document.getElementById('clock-time');
+            const dateEl = document.getElementById('clock-date');
+            if(timeEl) timeEl.innerText = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(now);
+            if(dateEl) dateEl.innerText = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+        }
+        setInterval(updateClock, 1000);
+
+        function openModal(type) {
+            const m = document.getElementById('modal-wrapper');
+            const c = document.getElementById('modal-content-ui');
+            const t = document.getElementById('modal-title-ui');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            if(type === 'kid-act') {
+                t.innerText = "Ajouter Activité";
+                c.innerHTML = `<div class="space-y-4 text-left"><input id="act-name" class="w-full p-4 bg-slate-100 rounded-2xl" placeholder="Activité"><input id="act-child" class="w-full p-4 bg-slate-100 rounded-2xl" placeholder="Enfant"><button onclick="saveNewAct()" class="w-full bg-emerald-600 text-white py-5 rounded-2xl font-bold mt-4">Enregistrer</button></div>`;
+            } else if(type === 'add-stock') {
+                t.innerText = "Nouveau Produit";
+                c.innerHTML = `<input id="stock-n" class="w-full p-4 bg-slate-100 rounded-2xl" placeholder="Nom"><button onclick="saveNewStock()" class="w-full bg-emerald-600 text-white py-5 rounded-2xl font-bold mt-4">Ajouter</button>`;
+            } else if(type === 'add-shopping') {
+                t.innerText = "Courses";
+                c.innerHTML = `<input id="shop-n" class="w-full p-4 bg-slate-100 rounded-2xl" placeholder="Ex: Lessive"><button onclick="saveNewShop()" class="w-full bg-emerald-600 text-white py-5 rounded-2xl font-bold mt-4">Ajouter</button>`;
+            }
+        }
+        function saveNewAct() { activities.push({id:Date.now(), name:document.getElementById('act-name').value, child:document.getElementById('act-child').value, time:"18:00", icon:"⭐", status:"ok"}); renderKids(); closeModal(); }
+        function saveNewStock() { inventory.push({name:document.getElementById('stock-n').value, qty:1, min:2, icon:"📦", category:"Autre"}); renderStock(); renderDashboard(); closeModal(); }
+        function saveNewShop() { shoppingManual.push({name:document.getElementById('shop-n').value, auto:false}); renderStock(); closeModal(); }
+
+        window.onload = () => { updateClock(); };
+    </script>
+</body>
+</html>
